@@ -158,7 +158,8 @@ textarea { min-height: 140px; resize: vertical; line-height: 1.45; font-weight: 
   justify-content: center;
 }
 .primary { background: var(--accent); color: var(--accent-ink); }
-.primary:disabled { opacity: 0.45; cursor: default; }
+.primary:disabled,
+.primary[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .ghost { background: transparent; border-color: #b7c7bf; color: var(--ink); }
 .danger { background: transparent; border-color: #e4b4ae; color: var(--again); }
 .danger:disabled { opacity: 0.4; }
@@ -611,6 +612,7 @@ textarea.tall { min-height: 220px; }
   color: var(--muted);
   line-height: 1.55;
 }
+.play-check { touch-action: manipulation; }
 .play-card { margin: 8px 0 4px; }
 .play-prompt { font-size: 40px; line-height: 1.15; margin: 8px 0; }
 .play-answer { margin: 0 0 12px; font-family: Fraunces, Georgia, serif; font-size: 28px; }
@@ -737,6 +739,10 @@ textarea.tall { min-height: 220px; }
   .top-tabs { display: flex; }
   .toasts { bottom: 24px; }
   .sentence { font-size: 32px; }
+}
+
+@media (max-width: 859px) {
+  .play-check { width: 100%; }
 }
 
 @media (max-width: 380px) {

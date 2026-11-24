@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeck } from '../context'
 import { matchesTerm, orderIds } from '../lib/play'
 import { CardArt } from '../ui'
@@ -14,6 +14,10 @@ export function Play() {
   const [answer, setAnswer] = useState('')
   const [missed, setMissed] = useState(false)
   const [tally, setTally] = useState({ hit: 0, miss: 0 })
+  const inputRef = useRef<HTMLInputElement>(null)
+  const submitRef = useRef<() => void>(() => {})
+  const touched = useRef(false)
+  const releaseTouch = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     setOrder(pool.length ? orderIds(pool.map((card) => card.id)) : [])
@@ -38,21 +42,65 @@ export function Play() {
     setMissed(false)
   }
 
+  const holdFocus = () => {
+    inputRef.current?.focus({ preventScroll: true })
+  }
+
   const submit = () => {
     if (!card) return
     if (missed) {
       advance(card.id)
+      holdFocus()
       return
     }
     if (!answer.trim()) return
     if (matchesTerm(answer, card.term)) {
       setTally((item) => ({ ...item, hit: item.hit + 1 }))
       advance(card.id)
+      holdFocus()
       return
     }
     setTally((item) => ({ ...item, miss: item.miss + 1 }))
     setMissed(true)
+    holdFocus()
   }
+  submitRef.current = submit
+
+  const bindCheck = useCallback((node: HTMLButtonElement | null) => {
+    releaseTouch.current?.()
+    releaseTouch.current = null
+    if (!node) return
+    let startX = 0
+    let startY = 0
+    const keepField = (event: TouchEvent) => {
+      const point = event.changedTouches[0]
+      startX = point?.clientX ?? 0
+      startY = point?.clientY ?? 0
+      event.preventDefault()
+    }
+    const finishTouch = (event: TouchEvent) => {
+      event.preventDefault()
+      const point = event.changedTouches[0]
+      if (!point) return
+      const dx = point.clientX - startX
+      const dy = point.clientY - startY
+      if (dx * dx + dy * dy > 144) return
+      if (node.getAttribute('aria-disabled') === 'true') return
+      touched.current = true
+      window.setTimeout(() => {
+        touched.current = false
+      }, 700)
+      submitRef.current()
+    }
+    node.addEventListener('touchstart', keepField, { passive: false })
+    node.addEventListener('touchend', finishTouch, { passive: false })
+    releaseTouch.current = () => {
+      node.removeEventListener('touchstart', keepField)
+      node.removeEventListener('touchend', finishTouch)
+    }
+  }, [])
+
+  useEffect(() => () => releaseTouch.current?.(), [])
 
   if (!pool.length) {
     return (
@@ -81,13 +129,22 @@ export function Play() {
       )}
       <h1 className="play-prompt">{card.translation}</h1>
       {card.partOfSpeech && <p className="hint">{card.partOfSpeech}</p>}
+      {missed && (
+        <p className="play-answer" role="status">
+          {card.term}
+          {card.sentence && <small>{card.sentence}</small>}
+        </p>
+      )}
       <label className="field">
         <span>Английское слово</span>
         <input
+          ref={inputRef}
           value={answer}
           autoCapitalize="off"
           autoCorrect="off"
+          autoComplete="off"
           spellCheck={false}
+          enterKeyHint={missed ? 'next' : 'go'}
           placeholder="напишите по-английски"
           onChange={(event) => setAnswer(event.target.value)}
           onKeyDown={(event) => {
@@ -98,13 +155,20 @@ export function Play() {
           }}
         />
       </label>
-      {missed && (
-        <p className="play-answer" role="status">
-          {card.term}
-          {card.sentence && <small>{card.sentence}</small>}
-        </p>
-      )}
-      <button className="primary" type="button" disabled={!missed && !answer.trim()} onClick={submit}>
+      <button
+        ref={bindCheck}
+        className="primary play-check"
+        type="button"
+        aria-disabled={!missed && !answer.trim()}
+        onMouseDown={(event) => {
+          // A tap must not move focus, or the phone keyboard closes and the screen jumps.
+          event.preventDefault()
+        }}
+        onClick={() => {
+          if (touched.current) return
+          submit()
+        }}
+      >
         {missed ? 'Дальше' : 'Проверить'}
       </button>
       <p className="hint">Круг из всех слов колоды, в случайном порядке. Оценки и сроки не меняются.</p>
