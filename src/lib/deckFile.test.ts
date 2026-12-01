@@ -23,5 +23,6 @@ describe('deck file', () => {
     expect(parsed.dailyNewLimit).toBe(8)
     expect(parsed.cards[0].step).toBe(4)
     expect(parsed.cards[0].term).toBe('outcome')
+    expect(parsed).not.toHaveProperty('attempts')
   })
 })

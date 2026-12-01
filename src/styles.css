@@ -484,6 +484,45 @@ mark { background: #e3f5ec; color: inherit; border-radius: 6px; padding: 0 0.15e
 .mine-ok { color: var(--accent); font-weight: 700; }
 .mine-fix { color: var(--hard); font-weight: 700; }
 
+.mistake-list, .attempt-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.mistake, .attempt {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 20px rgba(20, 48, 40, 0.04);
+}
+.mistake .eyebrow { margin-top: 0; }
+.mistake ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.mistake-said { margin: 0; color: var(--muted); text-decoration: line-through; }
+.mistake-fix { margin: 2px 0 0; font-family: Fraunces, Georgia, serif; font-size: 18px; }
+.attempt p { margin: 0; }
+.attempt small { display: block; color: var(--muted); margin-bottom: 4px; }
+
+.top-actions { display: flex; align-items: center; gap: 2px; }
+.mistakes-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.mistakes-link.on, .mistakes-link:hover { background: #dcebe3; color: var(--accent); }
+.mistakes-link em {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d84a3a;
+  color: white;
+  font-style: normal;
+  font-size: 12px;
+  text-align: center;
+}
 .settings-link {
   width: 40px;
   height: 40px;

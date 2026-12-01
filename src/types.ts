@@ -16,6 +16,18 @@ export interface OwnSentence {
   at: number
 }
 
+/** A sentence the learner built after Again or Hard. The raw wording is what the error review looks at. */
+export interface SentenceAttempt {
+  id: string
+  cardId: string
+  term: string
+  said: string
+  target: string
+  russian: string
+  grade: 'again' | 'hard'
+  at: number
+}
+
 export interface Card {
   id: string
   term: string

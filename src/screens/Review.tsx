@@ -29,6 +29,7 @@ export function Review() {
   const [flipped, setFlipped] = useState(false)
   const [phase, setPhase] = useState<'run' | 'speak' | 'done'>(boot.phase)
   const [speakId, setSpeakId] = useState<string | null>(null)
+  const [speakGrade, setSpeakGrade] = useState<'again' | 'hard'>('again')
   const [stats, setStats] = useState({ graded: 0, again: 0 })
   const [undo, setUndo] = useState<{ cardId: string; before: (typeof cards)[number]; queue: string[]; grade: Grade } | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -105,6 +106,7 @@ export function Review() {
     setQueue(rest)
     const aloud = settings.speak && (gradeName === 'again' || gradeName === 'hard') && speakPrompt(current)
     if (aloud) {
+      setSpeakGrade(gradeName === 'hard' ? 'hard' : 'again')
       setSpeakId(current.id)
       setPhase('speak')
     } else if (!rest.length) {
@@ -139,7 +141,7 @@ export function Review() {
     return (
       <section className="review">
         <SpeakSwitch speak={settings.speak} onChange={(speak) => updateSettings({ ...settings, speak })} />
-        <SpeakTurn key={speakCard.id} card={speakCard} onDone={finishSpeak} />
+        <SpeakTurn key={speakCard.id} card={speakCard} grade={speakGrade} onDone={finishSpeak} />
       </section>
     )
   }
