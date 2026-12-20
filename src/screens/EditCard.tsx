@@ -4,6 +4,7 @@ import { resetProgress } from '../lib/card'
 import { formatDue } from '../lib/format'
 import { readImageFile, shrinkDataUrl } from '../lib/image'
 import { isLeech } from '../lib/stats'
+import { BreakdownPanel } from './BreakdownPanel'
 import { PhotoPicker } from './PhotoPicker'
 
 export function EditCard({ id }: { id: string }) {
@@ -93,6 +94,7 @@ export function EditCard({ id }: { id: string }) {
         <span>Перевод предложения</span>
         <textarea value={sentenceTranslation} onChange={(event) => setSentenceTranslation(event.target.value)} />
       </label>
+      {card.sentence.trim() && <BreakdownPanel key={`${card.id}:${card.sentence}`} card={card} />}
       <label className="field"><span>Источник</span><input value={source} onChange={(event) => setSource(event.target.value)} /></label>
       <p className="hint">
         Ступень {card.step}. {card.status === 'new' ? 'Ещё не открывали.' : `Повтор ${formatDue(card.due, Date.now())}.`}

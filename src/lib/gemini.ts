@@ -1,5 +1,5 @@
-import type { SentenceAttempt, Settings } from '../types'
-import { readNotes, type MistakeNote } from './attempts'
+import type { SentenceBreakdown, Settings } from '../types'
+import { readBreakdown } from './breakdown'
 import { complete } from './yandex'
 import { DEFAULT_SETTINGS, textModel } from './settings'
 
@@ -124,76 +124,86 @@ Return JSON:
   }
 }
 
-const MISTAKE_SCHEMA = {
+const BREAKDOWN_SCHEMA = {
   type: 'object',
   properties: {
-    notes: {
+    tense: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        formula: { type: 'string' },
+        reason: { type: 'string' },
+      },
+      required: ['name', 'formula', 'reason'],
+    },
+    blocks: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
-          kind: { type: 'string' },
-          rule: { type: 'string' },
-          examples: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                said: { type: 'string' },
-                fix: { type: 'string' },
-                why: { type: 'string' },
-              },
-              required: ['said', 'fix', 'why'],
-            },
-          },
+          index: { type: 'number' },
+          role: { type: 'string' },
+          text: { type: 'string' },
+          note: { type: 'string' },
         },
-        required: ['kind', 'rule', 'examples'],
+        required: ['index', 'role', 'text'],
       },
     },
+    tokens: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          text: { type: 'string' },
+          pos: { type: 'string' },
+          roleLabel: { type: 'string' },
+          explanation: { type: 'string' },
+          chunkIndex: { type: 'number' },
+        },
+        required: ['text', 'pos', 'roleLabel', 'explanation', 'chunkIndex'],
+      },
+    },
+    studyTips: { type: 'array', items: { type: 'string' } },
   },
-  required: ['notes'],
+  required: ['tense', 'blocks', 'tokens', 'studyTips'],
 }
 
-/** Groups real grammar in recent attempts. Typos and "not the card sentence" are not mistakes. */
-export async function reviewMistakes(
-  attempts: Pick<SentenceAttempt, 'russian' | 'target' | 'said'>[],
+/** Grammar of the card's example sentence, for a B1 learner moving to B2. */
+export async function analyzeSentence(
+  sentence: string,
   settings: Settings,
-): Promise<MistakeNote[]> {
-  if (!attempts.length) return []
-  const prompt = `You review English sentences written by a Russian speaker at B1 who is aiming at B2.
-Each item is one attempt to say a Russian sentence in English. "said" is what the learner produced. "target" shows the intended meaning. It is not a line to memorize or to copy.
+  translation?: string,
+  targetWord?: string,
+): Promise<SentenceBreakdown> {
+  const source = sentence.trim()
+  if (!source) throw new Error('На карточке нет предложения')
+  const prompt = `You explain one English sentence to a Russian speaker moving from B1 to B2.
+Analyse the model sentence, not a learner attempt. Use the Russian translation only to confirm the meaning.
 
-Ignore and do not mention:
-- typos, spelling, missing or extra letters
-- speech-to-text noise and homophones
-- capitalization and punctuation
-- a different but grammatical wording that keeps the same meaning
+English sentence: ${JSON.stringify(source)}
+Russian translation: ${JSON.stringify(translation?.trim() || '')}
+Target expression on the card: ${JSON.stringify(targetWord?.trim() || '')}
 
-Report only real grammar. Prefer these when they are present:
-- a missing or wrong preposition
-- a wrong tense
-- sequence of tenses
-- subject-verb agreement
-- a wrong verb form (infinitive, gerund, participle) when it is grammar, not a typo
+Return JSON:
+- tense.name: the tense or construction in English, for example "Present Perfect Continuous" or "to-infinitive after adjective"
+- tense.formula: a short pattern, for example "have/has + been + V-ing"
+- tense.reason: in simple Russian, why this form is used here
+- blocks: syntactic chunks in the exact word order of the sentence. Roles in Russian, for example "Подлежащее (S)", "Сказуемое (V)", "Дополнение (O)", "Обстоятельство места/времени (M)". Join block.text values with spaces and you must recover the original sentence, including punctuation attached to the neighbouring words. index starts at 0. note: one short Russian sentence why this chunk sits in this place.
+- tokens: words or fixed phrases such as "look forward to" or "avoiding". pos must be one of: noun, verb, adj, adverb, preposition, gerund, infinitive, phrasal-verb, article, pronoun, conjunction, other. Pay special attention to gerunds, infinitives, dependent prepositions after verbs and adjectives, and phrasal verbs. roleLabel is a short Russian tag, for example "Герундий (-ing)", "Зависимый предлог", "Фразовый глагол". explanation is 1–2 simple Russian sentences about the rule that B1 learners often miss. chunkIndex is the index of the block that contains this token.
+- studyTips: 1 or 2 short Russian topics worth revising from this sentence.
 
-Group the same pattern into one note. At most 6 notes, at most 3 examples each.
-Write "kind", "rule" and "why" in Russian. "kind" is 1–3 words, for example "Предлог", "Время", "Согласование времён".
-"rule" is one or two short sentences: the rule and how to correct this pattern next time.
-"said" is a short fragment of the learner sentence.
-"fix" is only that fragment corrected, the smallest change. Never paste the whole target sentence.
-If nothing but typos and acceptable wording remains, return {"notes":[]}.
-
-Attempts:
-${JSON.stringify(attempts.map((item) => ({ russian: item.russian, target: item.target, said: item.said })))}`
+Write reason, note, roleLabel, explanation and studyTips in plain Russian. Focus on rules that cause mistakes at B1→B2.`
   let parsed: unknown
   try {
-    parsed = parseJson(await generate(settings, prompt, MISTAKE_SCHEMA))
+    parsed = parseJson(await generate(settings, prompt, BREAKDOWN_SCHEMA))
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
     if (!/schema|mime|json|invalid|unknown/i.test(message)) throw error
     parsed = parseJson(await generate(settings, prompt, null))
   }
-  return readNotes(parsed)
+  const breakdown = readBreakdown(parsed, source)
+  if (!breakdown) throw new Error('Яндекс прислал неполный разбор')
+  return { ...breakdown, analyzedAt: Date.now(), sourceSentence: source }
 }
 
 const READING_SCHEMA = {

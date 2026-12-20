@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { ActivityLog, Card, DayStat, Draft, ReadingText, SentenceAttempt, Settings } from './types'
+import type { ActivityLog, Card, DayStat, Draft, ReadingText, Settings } from './types'
 import { bump, deviceId, loadActivity, mergeActivity, saveActivity } from './lib/activity'
-import { addAttempt, loadAttempts, loadAttemptsSeen, saveAttempts, saveAttemptsSeen, unseenCount, type AttemptDraft } from './lib/attempts'
 import { applyEnrich, createCard, keepDefinition } from './lib/card'
 import { allCards, allTexts, clearCards, deleteCard, deleteCards, deleteText, putCards, putTexts } from './lib/db'
 import { mergeByRecency, normalizeCard, normalizeText, parseDeckFile, serializeDeck } from './lib/deckFile'
@@ -46,10 +45,6 @@ interface DeckContextValue {
   removeText: (id: string) => Promise<void>
   activity: ActivityLog
   logActivity: (delta: Partial<DayStat>) => void
-  attempts: SentenceAttempt[]
-  attemptBadge: number
-  logAttempt: (draft: AttemptDraft) => void
-  markAttemptsSeen: (through: number) => void
   backupAt: number | null
   backup: () => Promise<void>
 }
@@ -64,19 +59,15 @@ export function DeckProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<{ id: string; message: string }[]>([])
   const [texts, setTexts] = useState<ReadingText[]>([])
   const [activity, setActivity] = useState<ActivityLog>(() => loadActivity())
-  const [attempts, setAttempts] = useState<SentenceAttempt[]>(() => loadAttempts())
-  const [attemptsSeen, setAttemptsSeen] = useState(() => loadAttemptsSeen())
   const [backupAt, setBackupAt] = useState(() => lastBackup())
   const cardsRef = useRef<Card[]>([])
   const textsRef = useRef<ReadingText[]>([])
   const activityRef = useRef(activity)
-  const attemptsRef = useRef(attempts)
   const settingsRef = useRef(settings)
   const device = useRef(deviceId())
   const busy = useRef(false)
   cardsRef.current = cards
   textsRef.current = texts
-  attemptsRef.current = attempts
   settingsRef.current = settings
 
   useEffect(() => {
@@ -110,25 +101,6 @@ export function DeckProvider({ children }: { children: ReactNode }) {
   const logActivity = useCallback((delta: Partial<DayStat>) => {
     commitActivity(bump(activityRef.current, device.current, todayKey(), delta))
   }, [commitActivity])
-
-  const commitAttempts = useCallback((next: SentenceAttempt[]) => {
-    attemptsRef.current = next
-    saveAttempts(next)
-    setAttempts(next)
-  }, [])
-
-  const logAttempt = useCallback((draft: AttemptDraft) => {
-    const next = addAttempt(attemptsRef.current, { ...draft, id: crypto.randomUUID(), at: Date.now() })
-    if (next !== attemptsRef.current) commitAttempts(next)
-  }, [commitAttempts])
-
-  const markAttemptsSeen = useCallback((through: number) => {
-    setAttemptsSeen((current) => {
-      const next = Math.max(current, through)
-      saveAttemptsSeen(next)
-      return next
-    })
-  }, [])
 
   useEffect(() => {
     let lastInput = Date.now()
@@ -475,10 +447,6 @@ export function DeckProvider({ children }: { children: ReactNode }) {
     removeText,
     activity,
     logActivity,
-    attempts,
-    attemptBadge: unseenCount(attempts, attemptsSeen),
-    logAttempt,
-    markAttemptsSeen,
   }), [
     backupAt,
     backup,
@@ -487,10 +455,6 @@ export function DeckProvider({ children }: { children: ReactNode }) {
     removeText,
     activity,
     logActivity,
-    attempts,
-    attemptsSeen,
-    logAttempt,
-    markAttemptsSeen,
     ready,
     cards,
     settings,

@@ -16,16 +16,47 @@ export interface OwnSentence {
   at: number
 }
 
-/** A sentence the learner built after Again or Hard. The raw wording is what the error review looks at. */
-export interface SentenceAttempt {
-  id: string
-  cardId: string
-  term: string
-  said: string
-  target: string
-  russian: string
-  grade: 'again' | 'hard'
-  at: number
+export type BreakdownPos =
+  | 'noun'
+  | 'verb'
+  | 'adj'
+  | 'adverb'
+  | 'preposition'
+  | 'gerund'
+  | 'infinitive'
+  | 'phrasal-verb'
+  | 'article'
+  | 'pronoun'
+  | 'conjunction'
+  | 'other'
+
+export interface BreakdownToken {
+  text: string
+  pos: BreakdownPos
+  roleLabel: string
+  explanation: string
+  chunkIndex: number
+}
+
+export interface WordOrderBlock {
+  index: number
+  role: string
+  text: string
+  note?: string
+}
+
+export interface SentenceBreakdown {
+  tense: {
+    name: string
+    formula: string
+    reason: string
+  }
+  blocks: WordOrderBlock[]
+  tokens: BreakdownToken[]
+  studyTips: string[]
+  analyzedAt: number
+  /** English sentence that was analysed. Lets the card notice a later edit. */
+  sourceSentence: string
 }
 
 export interface Card {
@@ -58,6 +89,8 @@ export interface Card {
   introducedOn: string | null
   history: ReviewMark[]
   mine: OwnSentence[]
+  /** Cached grammar of the example sentence. Missing on older decks. */
+  breakdown?: SentenceBreakdown
 }
 
 export interface DayStat {

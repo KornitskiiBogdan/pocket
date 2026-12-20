@@ -7,7 +7,6 @@ import { Deck } from './screens/Deck'
 import { EditCard } from './screens/EditCard'
 import { Import } from './screens/Import'
 import { Play } from './screens/Play'
-import { Mistakes } from './screens/Mistakes'
 import { Progress } from './screens/Progress'
 import { Reading } from './screens/Reading'
 import { Review } from './screens/Review'
@@ -15,7 +14,7 @@ import { Settings } from './screens/Settings'
 
 const SNOOZE_KEY = 'pocket.backupSnooze'
 
-type Section = 'review' | 'read' | 'import' | 'deck' | 'play' | 'progress' | 'settings' | 'mistakes'
+type Section = 'review' | 'read' | 'import' | 'deck' | 'play' | 'progress' | 'settings'
 
 const TABS: { id: Section; href: string; label: string }[] = [
   { id: 'review', href: '#/review', label: 'Повтор' },
@@ -34,17 +33,16 @@ const TITLES: Record<Section, string> = {
   deck: 'Колода',
   progress: 'Прогресс',
   settings: 'Настройки',
-  mistakes: 'Разбор ошибок',
 }
 
 type Route =
-  | { section: 'review' | 'play' | 'import' | 'settings' | 'mistakes' }
+  | { section: 'review' | 'play' | 'import' | 'settings' }
   | { section: 'deck'; view: 'list' | 'leech' | 'card'; id: string }
   | { section: 'read'; view: 'library' | 'new' | 'text'; id: string }
   | { section: 'progress'; view: 'calendar' | 'stats' }
 
 export function App() {
-  const { ready, cards, settings, job, dismissJob, toasts, dismissToast, backupAt, backup, attemptBadge } = useDeck()
+  const { ready, cards, settings, job, dismissJob, toasts, dismissToast, backupAt, backup } = useDeck()
   const [snoozed, setSnoozed] = useState(() => localStorage.getItem(SNOOZE_KEY) === todayKey())
   const hash = useHash()
   const route = routeOf(hash)
@@ -88,15 +86,6 @@ export function App() {
         </a>
         <nav className="top-tabs">{tabLinks}</nav>
         <div className="top-actions">
-          <a
-            className={route.section === 'mistakes' ? 'mistakes-link on' : 'mistakes-link'}
-            href="#/mistakes"
-            aria-label="Разбор ошибок"
-            aria-current={route.section === 'mistakes' ? 'page' : undefined}
-          >
-            Разбор
-            {attemptBadge > 0 && <em>{attemptBadge > 99 ? '99+' : attemptBadge}</em>}
-          </a>
           <a className={route.section === 'settings' ? 'settings-link on' : 'settings-link'} href="#/settings" aria-label="Настройки">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path fill="currentColor" d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.43-2.53a7.6 7.6 0 0 0 0-1.94l2.11-1.65-2-3.46-2.49 1a7.3 7.3 0 0 0-1.68-.97L15 3.3h-4l-.37 2.65c-.6.24-1.17.57-1.68.97l-2.49-1-2 3.46 2.11 1.65a7.6 7.6 0 0 0 0 1.94l-2.11 1.65 2 3.46 2.49-1c.51.4 1.07.73 1.68.97L11 20.7h4l.37-2.65c.6-.24 1.17-.57 1.68-.97l2.49 1 2-3.46-2.11-1.65Z" />
@@ -138,7 +127,6 @@ export function App() {
         {route.section === 'play' && <Play />}
         {route.section === 'import' && <Import />}
         {route.section === 'settings' && <Settings />}
-        {route.section === 'mistakes' && <Mistakes />}
         {route.section === 'deck' && route.view === 'card' && <EditCard id={route.id} />}
         {route.section === 'deck' && route.view !== 'card' && <Deck key={route.view} initialFilter={route.view === 'leech' ? 'leech' : 'all'} />}
         {route.section === 'read' && <Reading key={route.id || route.view} view={route.view} id={route.id} />}
@@ -180,6 +168,5 @@ function routeOf(hash: string): Route {
   if (head === 'play') return { section: 'play' }
   if (head === 'import') return { section: 'import' }
   if (head === 'settings') return { section: 'settings' }
-  if (head === 'mistakes') return { section: 'mistakes' }
   return { section: 'review' }
 }

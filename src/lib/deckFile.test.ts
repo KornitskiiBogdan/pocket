@@ -23,6 +23,33 @@ describe('deck file', () => {
     expect(parsed.dailyNewLimit).toBe(8)
     expect(parsed.cards[0].step).toBe(4)
     expect(parsed.cards[0].term).toBe('outcome')
-    expect(parsed).not.toHaveProperty('attempts')
+    expect(parsed.cards[0].breakdown).toBeUndefined()
+  })
+
+  it('keeps a cached sentence breakdown and still reads an old deck', () => {
+    const card = createCard({ term: 'weekend', sentence: 'She looks forward to the weekend.', now: 5, createdAt: 5 })
+    card.breakdown = {
+      tense: { name: 'Present Simple', formula: 'S + V', reason: 'Привычка.' },
+      blocks: [
+        { index: 0, role: 'Подлежащее (S)', text: 'She' },
+        { index: 1, role: 'Сказуемое (V)', text: 'looks forward to' },
+        { index: 2, role: 'Дополнение (O)', text: 'the weekend.' },
+      ],
+      tokens: [
+        { text: 'She', pos: 'pronoun', roleLabel: 'Местоимение', explanation: 'Подлежащее.', chunkIndex: 0 },
+        { text: 'looks forward to', pos: 'phrasal-verb', roleLabel: 'Фразовый глагол', explanation: 'Устойчивая связка.', chunkIndex: 1 },
+      ],
+      studyTips: ['Фразовые глаголы'],
+      analyzedAt: 9,
+      sourceSentence: 'She looks forward to the weekend.',
+    }
+    const parsed = parseDeckFile(serializeDeck([card], 8))
+    expect(parsed.cards[0].breakdown?.tense.name).toBe('Present Simple')
+    expect(parsed.cards[0].breakdown?.blocks).toHaveLength(3)
+
+    const legacy = parseDeckFile({
+      cards: [{ id: 'old', term: 'nudge', sentence: 'A small nudge.' }],
+    })
+    expect(legacy.cards[0].breakdown).toBeUndefined()
   })
 })

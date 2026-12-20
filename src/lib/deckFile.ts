@@ -1,5 +1,6 @@
 import type { ActivityLog, Card, CardStatus, DeckFile, Grade, OwnSentence, ReadingText, ReviewMark, TextOrigin } from '../types'
 import { normalizeActivity } from './activity'
+import { readBreakdown } from './breakdown'
 
 const STATUSES = new Set<CardStatus>(['new', 'learning', 'review'])
 const ORIGINS = new Set<TextOrigin>(['mine', 'bbc', 'ai', 'starter'])
@@ -112,6 +113,7 @@ export function normalizeCard(item: unknown): Card | null {
     introducedOn: typeof raw.introducedOn === 'string' ? raw.introducedOn : null,
     history: listField(raw.history, readMark).slice(-40),
     mine: listField(raw.mine, readOwn).slice(-5),
+    breakdown: readBreakdown(raw.breakdown, stringField(raw.sentence)) ?? undefined,
   }
 }
 

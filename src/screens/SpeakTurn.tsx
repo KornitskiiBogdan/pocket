@@ -6,8 +6,8 @@ import { hasYandex } from '../lib/yandex'
 import { matchesTerm, speakPrompt } from '../lib/play'
 import { canDictate, dictate, speakEnglish } from '../lib/speech'
 
-export function SpeakTurn({ card, grade, onDone }: { card: Card; grade: 'again' | 'hard'; onDone: () => void }) {
-  const { settings, toast, logAttempt } = useDeck()
+export function SpeakTurn({ card, onDone }: { card: Card; onDone: () => void }) {
+  const { settings, toast } = useDeck()
   const prompt = speakPrompt(card)
   const [text, setText] = useState('')
   const [result, setResult] = useState<SentenceCheck | null>(null)
@@ -43,16 +43,6 @@ export function SpeakTurn({ card, grade, onDone }: { card: Card; grade: 'again' 
     const said = text.trim()
     if (!said) return
     setFailure('')
-    if (prompt.kind === 'sentence') {
-      logAttempt({
-        cardId: card.id,
-        term: card.term,
-        said,
-        target: card.sentence,
-        russian: prompt.russian,
-        grade,
-      })
-    }
     if (prompt.kind === 'word') {
       const ok = matchesTerm(said, card.term)
       setResult({

@@ -8,9 +8,12 @@ import { planGrade, returnsInSession } from '../lib/srs'
 import { speakPrompt } from '../lib/play'
 import { speakEnglish, stopSpeaking } from '../lib/speech'
 import { isLeech } from '../lib/stats'
+import { canBuildWordOrder } from '../lib/breakdown'
 import { CardArt, ClozeText, MarkTerm, faceOf } from '../ui'
+import { BreakdownPanel } from './BreakdownPanel'
 import { OwnPractice } from './OwnPractice'
 import { SpeakTurn } from './SpeakTurn'
+import { WordOrderBuilder } from './WordOrderBuilder'
 
 const GRADES: { id: Grade; label: string }[] = [
   { id: 'again', label: 'Снова' },
@@ -29,7 +32,7 @@ export function Review() {
   const [flipped, setFlipped] = useState(false)
   const [phase, setPhase] = useState<'run' | 'speak' | 'done'>(boot.phase)
   const [speakId, setSpeakId] = useState<string | null>(null)
-  const [speakGrade, setSpeakGrade] = useState<'again' | 'hard'>('again')
+  const [building, setBuilding] = useState(false)
   const [stats, setStats] = useState({ graded: 0, again: 0 })
   const [undo, setUndo] = useState<{ cardId: string; before: (typeof cards)[number]; queue: string[]; grade: Grade } | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -41,6 +44,7 @@ export function Review() {
     setStats({ graded: 0, again: 0 })
     setUndo(null)
     setSpeakId(null)
+    setBuilding(false)
     setPhase(session.length ? 'run' : 'done')
   }
 
@@ -74,7 +78,10 @@ export function Review() {
       if (phase !== 'run' || !current) return
       if (event.key === ' ' || event.key === 'Enter') {
         event.preventDefault()
-        if (!flipped) setFlipped(true)
+        if (!flipped) {
+          setBuilding(false)
+          setFlipped(true)
+        }
         return
       }
       if (!flipped) return
@@ -103,10 +110,10 @@ export function Review() {
       again: item.again + (gradeName === 'again' ? 1 : 0),
     }))
     setFlipped(false)
+    setBuilding(false)
     setQueue(rest)
     const aloud = settings.speak && (gradeName === 'again' || gradeName === 'hard') && speakPrompt(current)
     if (aloud) {
-      setSpeakGrade(gradeName === 'hard' ? 'hard' : 'again')
       setSpeakId(current.id)
       setPhase('speak')
     } else if (!rest.length) {
@@ -130,6 +137,7 @@ export function Review() {
     setPhase('run')
     setSpeakId(null)
     setFlipped(false)
+    setBuilding(false)
     setStats((item) => ({
       graded: Math.max(0, item.graded - 1),
       again: Math.max(0, item.again - (undo.grade === 'again' ? 1 : 0)),
@@ -141,7 +149,7 @@ export function Review() {
     return (
       <section className="review">
         <SpeakSwitch speak={settings.speak} onChange={(speak) => updateSettings({ ...settings, speak })} />
-        <SpeakTurn key={speakCard.id} card={speakCard} grade={speakGrade} onDone={finishSpeak} />
+        <SpeakTurn key={speakCard.id} card={speakCard} onDone={finishSpeak} />
       </section>
     )
   }
@@ -206,6 +214,10 @@ export function Review() {
             <>
               <p className="eyebrow">Скажите по-английски</p>
               <p className="sentence">{face.prompt}</p>
+              {canBuildWordOrder(current) && !building && (
+                <button className="ghost" type="button" onClick={() => setBuilding(true)}>Собрать из блоков</button>
+              )}
+              {building && <WordOrderBuilder key={current.id} card={current} onClose={() => setBuilding(false)} />}
             </>
           )}
           {flipped && (
@@ -220,6 +232,7 @@ export function Review() {
               <button className="speak" type="button" onClick={() => speakEnglish(current.sentence || current.term)}>
                 Послушать
               </button>
+              <BreakdownPanel key={current.id} card={current} />
               {isLeech(current) && (
                 <p className="leech">
                   Трудная: забыта {current.lapses} раз. Скорее всего, мешает сама карточка.{' '}
@@ -232,7 +245,7 @@ export function Review() {
       </article>
       {flipped && <OwnPractice key={current.id} card={current} />}
       {!flipped ? (
-        <button className="primary show-answer" type="button" onClick={() => setFlipped(true)}>Показать ответ</button>
+        <button className="primary show-answer" type="button" onClick={() => { setBuilding(false); setFlipped(true) }}>Показать ответ</button>
       ) : (
         <>
           <div className="grades">
