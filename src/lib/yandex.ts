@@ -21,9 +21,9 @@ export function hasYandex(settings: Settings): boolean {
   return Boolean(settings.yandexKey.trim() && settings.yandexFolder.trim() && settings.yandexFunction.trim())
 }
 
-export async function complete(prompt: string, settings: Settings, model: string, schema: object | null): Promise<string> {
+export async function complete(prompt: string, settings: Settings, model: string, schema: object | null, maxTokens = 4000): Promise<string> {
   void schema
-  const body = await oneAtATime(() => call(settings, { model, prompt, temperature: 0.2, maxTokens: 4000 }))
+  const body = await oneAtATime(() => call(settings, { model, prompt, temperature: 0.2, maxTokens }))
   if (!body.text?.trim()) throw new YandexError('Яндекс вернул пустой ответ')
   return body.text
 }

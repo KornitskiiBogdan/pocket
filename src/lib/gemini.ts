@@ -184,7 +184,13 @@ English sentence: ${JSON.stringify(source)}
 Russian translation: ${JSON.stringify(translation?.trim() || '')}
 Target expression on the card: ${JSON.stringify(targetWord?.trim() || '')}
 
-Return JSON:
+Return only JSON, with these exact keys:
+{
+  "tense": { "name": "Present Simple", "formula": "S + V", "reason": "..." },
+  "blocks": [{ "index": 0, "role": "Подлежащее (S)", "text": "She", "note": "..." }],
+  "tokens": [{ "text": "She", "pos": "pronoun", "roleLabel": "Местоимение", "explanation": "...", "chunkIndex": 0 }],
+  "studyTips": ["..."]
+}
 - tense.name: the tense or construction in English, for example "Present Perfect Continuous" or "to-infinitive after adjective"
 - tense.formula: a short pattern, for example "have/has + been + V-ing"
 - tense.reason: in simple Russian, why this form is used here
@@ -193,17 +199,31 @@ Return JSON:
 - studyTips: 1 or 2 short Russian topics worth revising from this sentence.
 
 Write reason, note, roleLabel, explanation and studyTips in plain Russian. Focus on rules that cause mistakes at B1→B2.`
+  const breakdown = await requestBreakdown(settings, prompt, source)
+  if (breakdown) return breakdown
+  const retry = `${prompt}
+
+The previous answer was incomplete or used different keys. Return the full JSON object again, with tense, blocks, tokens and studyTips. Do not wrap it in markdown.`
+  const second = await requestBreakdown(settings, retry, source)
+  if (!second) throw new Error('Яндекс прислал неполный разбор')
+  return second
+}
+
+async function requestBreakdown(settings: Settings, prompt: string, source: string): Promise<SentenceBreakdown | null> {
   let parsed: unknown
   try {
-    parsed = parseJson(await generate(settings, prompt, BREAKDOWN_SCHEMA))
+    parsed = parseJson(await generate(settings, prompt, BREAKDOWN_SCHEMA, 'smart', 6000))
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
-    if (!/schema|mime|json|invalid|unknown/i.test(message)) throw error
-    parsed = parseJson(await generate(settings, prompt, null))
+    if (!/schema|mime|json|invalid|unknown|не json/i.test(message)) throw error
+    try {
+      parsed = parseJson(await generate(settings, prompt, null, 'smart', 6000))
+    } catch {
+      return null
+    }
   }
   const breakdown = readBreakdown(parsed, source)
-  if (!breakdown) throw new Error('Яндекс прислал неполный разбор')
-  return { ...breakdown, analyzedAt: Date.now(), sourceSentence: source }
+  return breakdown ? { ...breakdown, analyzedAt: Date.now(), sourceSentence: source } : null
 }
 
 const READING_SCHEMA = {
@@ -325,14 +345,14 @@ function blend(item: { term: string; sentence: string }, raw: unknown): Enriched
   }
 }
 
-async function generate(settings: Settings, prompt: string, schema: object | null, tier: 'smart' | 'fast' = 'smart'): Promise<string> {
+async function generate(settings: Settings, prompt: string, schema: object | null, tier: 'smart' | 'fast' = 'smart', maxTokens = 4000): Promise<string> {
   const model = textModel(tier === 'fast' ? settings.fastModel : settings.textModel, tier === 'fast' ? DEFAULT_SETTINGS.fastModel : DEFAULT_SETTINGS.textModel)
   try {
-    return await complete(prompt, settings, model, schema)
+    return await complete(prompt, settings, model, schema, maxTokens)
   } catch (error) {
     const fast = textModel(settings.fastModel, DEFAULT_SETTINGS.fastModel)
     if (tier === 'fast' || model === fast) throw error
-    return complete(prompt, settings, fast, schema)
+    return complete(prompt, settings, fast, schema, maxTokens)
   }
 }
 

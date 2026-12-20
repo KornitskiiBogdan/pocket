@@ -37,6 +37,35 @@ describe('sentence breakdown', () => {
     expect(canBuildWordOrder({})).toBe(false)
   })
 
+  it('accepts a Yandex answer with missing labels and alternate keys', () => {
+    const breakdown = readBreakdown({
+      breakdown: {
+        tense: 'Present Simple',
+        wordOrder: [
+          { role: 'Подлежащее (S)', phrase: 'She' },
+          { role: 'Сказуемое (V)', phrase: 'looks forward to the weekend.' },
+        ],
+        words: [
+          { word: 'She', pos: 'местоимение' },
+          { word: 'looks forward to', pos: 'фразовый глагол', explanation: 'После to идёт существительное.' },
+        ],
+        tips: 'Фразовые глаголы с to',
+      },
+    }, 'She looks forward to the weekend.')
+    expect(breakdown?.tense.name).toBe('Present Simple')
+    expect(breakdown?.blocks).toHaveLength(2)
+    expect(breakdown?.tokens[1].pos).toBe('phrasal-verb')
+    expect(breakdown?.studyTips).toEqual(['Фразовые глаголы с to'])
+  })
+
+  it('fills tokens from the sentence when the model omitted them', () => {
+    const breakdown = readBreakdown({
+      tense: { name: 'Present Simple', formula: 'S + V' },
+      blocks: [{ text: 'She looks forward to the weekend.' }],
+    }, 'She looks forward to the weekend.')
+    expect(breakdown?.tokens.map((token) => token.text)).toEqual(['She', 'looks', 'forward', 'to', 'the', 'weekend'])
+  })
+
   it('notices when the example sentence was edited', () => {
     const breakdown = readBreakdown(sample)!
     expect(breakdownIsStale({ sentence: 'She looks forward to the weekend.', breakdown })).toBe(false)
